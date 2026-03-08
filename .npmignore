@@ -1,0 +1,7 @@
+specs/
+tests/
+.vscode/
+.specify/
+.venv/
+*.log
+.env*

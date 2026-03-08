@@ -1,0 +1,2 @@
+-- Baseline migration placeholder.
+-- Subsequent migrations create domain tables and indexes.

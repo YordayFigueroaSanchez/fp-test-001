@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TransactionType {
+  expense
+  income
+}
+
+enum CategoryScope {
+  global
+  personal
+}
+
+enum AuditOperation {
+  insert
+  update
+  soft_delete
+  unlink
+}
+
+enum AuditActorType {
+  api
+  bot
+  system
+}
+
+model User {
+  id            String            @id @default(uuid()) @db.Uuid
+  name          String
+  email         String?           @unique
+  passwordHash  String?           @map("password_hash")
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz(6)
+  categories    Category[]
+  transactions  Transaction[]
+  telegramLinks UserTelegramLink[]
+
+  @@map("users")
+}
+
+model UserTelegramLink {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  telegramId BigInt    @map("telegram_id")
+  username   String?
+  firstName  String?   @map("first_name")
+  lastName   String?   @map("last_name")
+  linkedAt   DateTime  @default(now()) @map("linked_at") @db.Timestamptz(6)
+  unlinkedAt DateTime? @map("unlinked_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+
+  @@index([userId], map: "idx_user_telegram_user_id")
+  @@map("user_telegram")
+}
+
+model Category {
+  id          String          @id @default(uuid()) @db.Uuid
+  ownerUserId String?         @map("owner_user_id") @db.Uuid
+  name        String
+  type        TransactionType
+  scope       CategoryScope
+  isSystem    Boolean         @default(false) @map("is_system")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?       @map("deleted_at") @db.Timestamptz(6)
+  owner       User?           @relation(fields: [ownerUserId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  transactions Transaction[]
+
+  @@index([ownerUserId], map: "idx_categories_owner_user_id")
+  @@index([type], map: "idx_categories_type")
+  @@unique([scope, ownerUserId, type, name], map: "uq_category_scope_owner_type_name")
+  @@map("categories")
+}
+
+model Transaction {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String          @map("user_id") @db.Uuid
+  categoryId      String?         @map("category_id") @db.Uuid
+  type            TransactionType
+  amount          Decimal         @db.Decimal(12, 2)
+  currencyCode    String          @map("currency_code") @db.Char(3)
+  transactionDate DateTime        @map("transaction_date") @db.Date
+  description     String?
+  metadata        Json            @default("{}")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?       @map("deleted_at") @db.Timestamptz(6)
+  user            User            @relation(fields: [userId], references: [id], onUpdate: Cascade, onDelete: Restrict)
+  category        Category?       @relation(fields: [categoryId], references: [id], onUpdate: Cascade, onDelete: SetNull)
+
+  @@index([userId], map: "idx_transactions_user_id")
+  @@index([categoryId], map: "idx_transactions_category_id")
+  @@index([userId, transactionDate(sort: Desc)], map: "idx_transactions_user_date")
+  @@map("transactions")
+}
+
+model AuditEvent {
+  id        String        @id @default(uuid()) @db.Uuid
+  entityName String       @map("entity_name")
+  entityId  String        @map("entity_id") @db.Uuid
+  operation AuditOperation
+  actorType AuditActorType @map("actor_type")
+  actorId   String?       @map("actor_id") @db.Uuid
+  eventAt   DateTime      @default(now()) @map("event_at") @db.Timestamptz(6)
+  beforeData Json?        @map("before_data")
+  afterData Json?         @map("after_data")
+
+  @@index([entityName, entityId], map: "idx_audit_entity")
+  @@map("audit_events")
+}

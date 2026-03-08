@@ -1,0 +1,225 @@
+openapi: 3.1.0
+info:
+  title: Personal Finance Tracker API Contracts
+  version: 0.1.0
+servers:
+  - url: https://api.example.local
+paths:
+  /v1/categories:
+    post:
+      summary: Create category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryRequest'
+      responses:
+        '201':
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+    get:
+      summary: List categories visible to user
+      parameters:
+        - in: query
+          name: type
+          schema:
+            type: string
+            enum: [expense, income]
+      responses:
+        '200':
+          description: Visible categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+  /v1/transactions:
+    post:
+      summary: Create transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransactionRequest'
+      responses:
+        '201':
+          description: Transaction created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+    get:
+      summary: List transactions for authenticated user
+      parameters:
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Transactions list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transaction'
+  /v1/telegram/link:
+    post:
+      summary: Link Telegram identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkTelegramRequest'
+      responses:
+        '201':
+          description: Link created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserTelegramLink'
+components:
+  schemas:
+    Category:
+      type: object
+      required: [id, name, type, scope, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ownerUserId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          minLength: 2
+        type:
+          type: string
+          enum: [expense, income]
+        scope:
+          type: string
+          enum: [global, personal]
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    CreateCategoryRequest:
+      type: object
+      required: [name, type, scope]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        type:
+          type: string
+          enum: [expense, income]
+        scope:
+          type: string
+          enum: [global, personal]
+    Transaction:
+      type: object
+      required: [id, userId, type, amount, currencyCode, transactionDate, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          type: string
+          enum: [expense, income]
+        amount:
+          type: string
+          pattern: '^\\d+(\\.\\d{1,2})?$'
+        currencyCode:
+          type: string
+          minLength: 3
+          maxLength: 3
+        transactionDate:
+          type: string
+          format: date
+        description:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    CreateTransactionRequest:
+      type: object
+      required: [type, amount, transactionDate]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          type: string
+          enum: [expense, income]
+        amount:
+          type: string
+          pattern: '^\\d+(\\.\\d{1,2})?$'
+        transactionDate:
+          type: string
+          format: date
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    UserTelegramLink:
+      type: object
+      required: [id, userId, telegramId, linkedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        telegramId:
+          type: integer
+          format: int64
+          minimum: 1
+        linkedAt:
+          type: string
+          format: date-time
+    LinkTelegramRequest:
+      type: object
+      required: [telegramId]
+      properties:
+        telegramId:
+          type: integer
+          format: int64
+          minimum: 1
+        username:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
